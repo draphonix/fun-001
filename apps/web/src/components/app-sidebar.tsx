@@ -6,6 +6,7 @@ import {
   BookOpen,
   Bot,
   Command,
+  Database,
   Frame,
   GalleryVerticalEnd,
   Map,
@@ -110,6 +111,26 @@ const data = {
         {
           title: "Changelog",
           url: "#",
+        },
+      ],
+    },
+    {
+      title: "Data Management",
+      url: "/data-management",
+      icon: Database,
+      isActive: true,
+      items: [
+        {
+          title: "Upload Data",
+          url: "/data-management",
+        },
+        {
+          title: "View Data",
+          url: "/data-management",
+        },
+        {
+          title: "Data Settings",
+          url: "/data-management",
         },
       ],
     },
