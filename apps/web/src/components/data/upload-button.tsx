@@ -7,7 +7,7 @@ import { Upload, FileText, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface UploadButtonProps {
-  onUpload: (file: File) => void
+  onUpload: (file: File, documentId?: string) => void
 }
 
 export function UploadButton({ onUpload }: UploadButtonProps) {
@@ -15,14 +15,31 @@ export function UploadButton({ onUpload }: UploadButtonProps) {
   const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const handleFileSelect = (file: File) => {
+  const handleFileSelect = async (file: File) => {
     setIsUploading(true)
     
-    // Simulate upload delay
-    setTimeout(() => {
-      onUpload(file)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      
+      const response = await fetch('/api/documents/upload', {
+        method: 'POST',
+        body: formData,
+      })
+      
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Upload failed')
+      }
+      
+      const result = await response.json()
+      onUpload(file, result.documentId)
+    } catch (error) {
+      console.error('Upload error:', error)
+      alert(`Upload failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    } finally {
       setIsUploading(false)
-    }, 1000)
+    }
   }
 
   const handleDragOver = (e: React.DragEvent) => {

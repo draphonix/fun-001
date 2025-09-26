@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 
 export interface DataItem {
   id: string
@@ -14,57 +14,71 @@ export interface DataItem {
 }
 
 export function useDataManagement() {
-  const [dataItems, setDataItems] = useState<DataItem[]>([
-    {
-      id: "1",
-      name: "sales_data.csv",
-      type: "CSV",
-      size: "2.4 MB",
-      uploadDate: "2024-01-15",
-      status: "uploaded",
-      description: "Monthly sales data for Q4 2023",
-      tags: ["sales", "csv", "2023"]
-    },
-    {
-      id: "2", 
-      name: "customer_records.xlsx",
-      type: "Excel",
-      size: "5.1 MB",
-      uploadDate: "2024-01-14",
-      status: "uploaded",
-      description: "Customer database with contact information",
-      tags: ["customers", "excel", "database"]
-    },
-    {
-      id: "3",
-      name: "inventory.json",
-      type: "JSON",
-      size: "1.2 MB",
-      uploadDate: "2024-01-13",
-      status: "processing",
-      description: "Current inventory levels and product information",
-      tags: ["inventory", "json", "products"]
-    }
-  ])
+  const [dataItems, setDataItems] = useState<DataItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  const addDataItem = useCallback((file: File) => {
-    const newItem: DataItem = {
-      id: Date.now().toString(),
-      name: file.name,
-      type: file.type.split('/')[1].toUpperCase() || 'Unknown',
-      size: formatFileSize(file.size),
-      uploadDate: new Date().toISOString().split('T')[0],
-      status: "uploaded",
-      description: `Uploaded file: ${file.name}`,
-      tags: [file.type.split('/')[1] || 'unknown']
+  const fetchDocuments = useCallback(async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      
+      const response = await fetch('/api/documents')
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch documents')
+      }
+      
+      const data = await response.json()
+      setDataItems(data.documents || [])
+    } catch (err) {
+      console.error('Error fetching documents:', err)
+      setError(err instanceof Error ? err.message : 'Unknown error')
+    } finally {
+      setLoading(false)
     }
-    
-    setDataItems(prev => [newItem, ...prev])
-    return newItem
   }, [])
 
-  const deleteDataItem = useCallback((id: string) => {
-    setDataItems(prev => prev.filter(item => item.id !== id))
+  const addDataItem = useCallback(async (file: File, documentId?: string) => {
+    try {
+      if (!documentId) {
+        const newItem: DataItem = {
+          id: Date.now().toString(),
+          name: file.name,
+          type: file.type.split('/')[1].toUpperCase() || 'Unknown',
+          size: formatFileSize(file.size),
+          uploadDate: new Date().toISOString().split('T')[0],
+          status: "processing",
+          description: `Uploaded file: ${file.name}`,
+          tags: [file.type.split('/')[1] || 'unknown']
+        }
+        
+        setDataItems(prev => [newItem, ...prev])
+        return newItem
+      }
+      
+      await fetchDocuments()
+    } catch (err) {
+      console.error('Error adding document:', err)
+      setError(err instanceof Error ? err.message : 'Unknown error')
+    }
+  }, [fetchDocuments])
+
+  const deleteDataItem = useCallback(async (id: string) => {
+    try {
+      const response = await fetch(`/api/documents/${id}`, {
+        method: 'DELETE',
+      })
+      
+      if (!response.ok) {
+        throw new Error('Failed to delete document')
+      }
+      
+      setDataItems(prev => prev.filter(item => item.id !== id))
+    } catch (err) {
+      console.error('Error deleting document:', err)
+      setError(err instanceof Error ? err.message : 'Unknown error')
+    }
   }, [])
 
   const updateDataItem = useCallback((id: string, updates: Partial<DataItem>) => {
@@ -87,12 +101,19 @@ export function useDataManagement() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
   }
 
+  useEffect(() => {
+    fetchDocuments()
+  }, [fetchDocuments])
+
   return {
     dataItems,
+    loading,
+    error,
     addDataItem,
     deleteDataItem,
     updateDataItem,
     getDataItem,
-    formatFileSize
+    formatFileSize,
+    refreshDocuments: fetchDocuments
   }
 }

@@ -18,16 +18,18 @@ import {
 import { UploadButton } from "@/components/data/upload-button"
 import { DataTable } from "@/components/data/data-table"
 import { useDataManagement } from "@/hooks/use-data-management"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export default function DataManagementPage() {
-  const { dataItems, addDataItem, deleteDataItem } = useDataManagement()
+  const { dataItems, loading, error, addDataItem, deleteDataItem } = useDataManagement()
 
-  const handleUpload = (file: File) => {
-    addDataItem(file)
+  const handleUpload = (file: File, documentId?: string) => {
+    addDataItem(file, documentId)
   }
 
-  const handleDelete = (id: string) => {
-    deleteDataItem(id)
+  const handleDelete = async (id: string) => {
+    await deleteDataItem(id)
   }
 
   return (
@@ -67,11 +69,25 @@ export default function DataManagementPage() {
             <UploadButton onUpload={handleUpload} />
           </div>
           
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          
           <div className="grid gap-4">
-            <DataTable 
-              data={dataItems} 
-              onDelete={handleDelete}
-            />
+            {loading ? (
+              <div className="space-y-4">
+                <Skeleton className="h-8 w-full" />
+                <Skeleton className="h-8 w-full" />
+                <Skeleton className="h-8 w-full" />
+              </div>
+            ) : (
+              <DataTable 
+                data={dataItems} 
+                onDelete={handleDelete}
+              />
+            )}
           </div>
         </div>
       </SidebarInset>
