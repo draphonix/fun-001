@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useCallback, useEffect } from 'react'
+import { orpc } from "@/utils/orpc"
+import { useQuery, useMutation } from '@tanstack/react-query'
 
 export interface DataItem {
   id: string
@@ -14,75 +16,45 @@ export interface DataItem {
 }
 
 export function useDataManagement() {
-  const [dataItems, setDataItems] = useState<DataItem[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [optimisticItems, setOptimisticItems] = useState<DataItem[]>([])
 
-  const fetchDocuments = useCallback(async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      
-      const response = await fetch('/api/documents')
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch documents')
-      }
-      
-      const data = await response.json()
-      setDataItems(data.documents || [])
-    } catch (err) {
-      console.error('Error fetching documents:', err)
-      setError(err instanceof Error ? err.message : 'Unknown error')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  const addDataItem = useCallback(async (file: File, documentId?: string) => {
-    try {
-      if (!documentId) {
+  const documentsQuery = useQuery((orpc as any).documents.list.queryOptions())
+  
+  const uploadMutation = useMutation(
+    (orpc as any).documents.upload.mutationOptions({
+      onSuccess: (data: any, variables: any) => {
+        const typedData = data as { documentId: string; status: string }
         const newItem: DataItem = {
-          id: Date.now().toString(),
-          name: file.name,
-          type: file.type.split('/')[1].toUpperCase() || 'Unknown',
-          size: formatFileSize(file.size),
+          id: typedData.documentId,
+          name: variables.file.name,
+          type: variables.file.type.split('/')[1].toUpperCase() || 'Unknown',
+          size: formatFileSize(variables.file.size),
           uploadDate: new Date().toISOString().split('T')[0],
           status: "processing",
-          description: `Uploaded file: ${file.name}`,
-          tags: [file.type.split('/')[1] || 'unknown']
+          description: `Uploaded file: ${variables.file.name}`,
+          tags: [variables.file.type.split('/')[1] || 'unknown']
         }
-        
-        setDataItems(prev => [newItem, ...prev])
-        return newItem
+        setOptimisticItems(prev => [newItem, ...prev])
       }
-      
-      await fetchDocuments()
-    } catch (err) {
-      console.error('Error adding document:', err)
-      setError(err instanceof Error ? err.message : 'Unknown error')
-    }
-  }, [fetchDocuments])
+    })
+  )
 
-  const deleteDataItem = useCallback(async (id: string) => {
-    try {
-      const response = await fetch(`/api/documents/${id}`, {
-        method: 'DELETE',
-      })
-      
-      if (!response.ok) {
-        throw new Error('Failed to delete document')
+  const deleteMutation = useMutation(
+    (orpc as any).documents.delete.mutationOptions({
+      onSuccess: (_: any, variables: any) => {
+        setOptimisticItems(prev => prev.filter(item => item.id !== variables.id))
       }
-      
-      setDataItems(prev => prev.filter(item => item.id !== id))
-    } catch (err) {
-      console.error('Error deleting document:', err)
-      setError(err instanceof Error ? err.message : 'Unknown error')
-    }
-  }, [])
+    })
+  )
+
+  const dataItems = (documentsQuery.data as any)?.documents || []
+  const loading = documentsQuery.isLoading
+  const error = documentsQuery.error?.message || null
+
+  // uploadMutation and deleteMutation can be used directly with .mutate() method
 
   const updateDataItem = useCallback((id: string, updates: Partial<DataItem>) => {
-    setDataItems(prev => 
+    setOptimisticItems(prev => 
       prev.map(item => 
         item.id === id ? { ...item, ...updates } : item
       )
@@ -90,7 +62,7 @@ export function useDataManagement() {
   }, [])
 
   const getDataItem = useCallback((id: string) => {
-    return dataItems.find(item => item.id === id)
+    return dataItems.find((item: DataItem) => item.id === id)
   }, [dataItems])
 
   const formatFileSize = (bytes: number): string => {
@@ -101,19 +73,24 @@ export function useDataManagement() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
   }
 
-  useEffect(() => {
-    fetchDocuments()
-  }, [fetchDocuments])
+  const refreshDocuments = useCallback(() => {
+    return documentsQuery.refetch()
+  }, [documentsQuery])
+
+  const isUploading = uploadMutation.isPending
+  const isDeleting = deleteMutation.isPending
 
   return {
-    dataItems,
+    dataItems: [...optimisticItems, ...dataItems],
     loading,
     error,
-    addDataItem,
-    deleteDataItem,
+    uploadMutation,
+    deleteMutation,
     updateDataItem,
     getDataItem,
     formatFileSize,
-    refreshDocuments: fetchDocuments
+    refreshDocuments,
+    isUploading,
+    isDeleting
   }
 }

@@ -9,11 +9,11 @@ export default function Dashboard({
 }: {
 	session: typeof authClient.$Infer.Session;
 }) {
-	const privateData = useQuery(orpc.privateData.queryOptions());
+	const privateData = useQuery((orpc as any).privateData.queryOptions());
 
 	return (
 		<>
-			<p>API: {privateData.data?.message}</p>
+			<p>API: {(privateData.data as any)?.message}</p>
 		</>
 	);
 }

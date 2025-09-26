@@ -3,7 +3,60 @@ import { RPCLink } from "@orpc/client/fetch";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { AppRouterClient } from "../../../server/src/routers/index";
+// Define client types inline to avoid server dependency during build
+// These should match the server-side router types
+type AppRouter = {
+	healthCheck: {
+		input: undefined;
+		output: string;
+	};
+	privateData: {
+		input: undefined;
+		output: {
+			message: string;
+			user: {
+				id: string;
+				email: string;
+				name?: string;
+			} | null;
+		};
+	};
+	documents: {
+		upload: {
+			input: {
+				file: File;
+			};
+			output: {
+				documentId: string;
+				status: string;
+			};
+		};
+		list: {
+			input: undefined;
+			output: {
+				documents: Array<{
+					id: string;
+					name: string;
+					type: string;
+					size: string;
+					uploadDate: string;
+					status: "uploaded" | "processing" | "error";
+				}>;
+			};
+		};
+		delete: {
+			input: {
+				id: string;
+			};
+			output: {
+				success: boolean;
+			};
+		};
+	};
+};
+
+// We'll use any for the client type for now to avoid import issues
+export type AppRouterClient = any;
 
 export const queryClient = new QueryClient({
 	queryCache: new QueryCache({

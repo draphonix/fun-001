@@ -22,14 +22,22 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
 
 export default function DataManagementPage() {
-  const { dataItems, loading, error, addDataItem, deleteDataItem } = useDataManagement()
+  const { dataItems, loading, error, uploadMutation, deleteMutation, isDeleting } = useDataManagement()
 
-  const handleUpload = (file: File, documentId?: string) => {
-    addDataItem(file, documentId)
+  const handleUpload = async (file: File, documentId?: string) => {
+    try {
+      await uploadMutation.mutateAsync({ file } as any)
+    } catch (error) {
+      console.error('Upload failed:', error)
+    }
   }
 
   const handleDelete = async (id: string) => {
-    await deleteDataItem(id)
+    try {
+      await deleteMutation.mutateAsync({ id } as any)
+    } catch (error) {
+      console.error('Delete failed:', error)
+    }
   }
 
   return (

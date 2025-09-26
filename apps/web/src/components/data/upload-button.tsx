@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Upload, FileText, X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useDataManagement } from "@/hooks/use-data-management"
 
 interface UploadButtonProps {
   onUpload: (file: File, documentId?: string) => void
@@ -12,33 +13,16 @@ interface UploadButtonProps {
 
 export function UploadButton({ onUpload }: UploadButtonProps) {
   const [isDragOver, setIsDragOver] = useState(false)
-  const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { uploadMutation, isUploading } = useDataManagement()
 
   const handleFileSelect = async (file: File) => {
-    setIsUploading(true)
-    
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-      
-      const response = await fetch('/api/documents/upload', {
-        method: 'POST',
-        body: formData,
-      })
-      
-      if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || 'Upload failed')
-      }
-      
-      const result = await response.json()
-      onUpload(file, result.documentId)
+      const result = await uploadMutation.mutateAsync({ file } as any)
+      onUpload(file, (result as any).documentId)
     } catch (error) {
       console.error('Upload error:', error)
       alert(`Upload failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
-    } finally {
-      setIsUploading(false)
     }
   }
 
