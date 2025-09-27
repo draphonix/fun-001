@@ -22,7 +22,9 @@
     "db:stop": "turbo -F server db:stop",
     "db:down": "turbo -F server db:down"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@ai-sdk/openai": "^2.0.36"
+  },
   "devDependencies": {
     "turbo": "^2.5.4"
   },
