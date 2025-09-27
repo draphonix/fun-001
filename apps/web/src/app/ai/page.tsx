@@ -7,6 +7,7 @@ import { Response } from "@/components/response";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DocumentRetrievalPart } from "@/components/document-retrieval-part";
 
 export default function AIPage() {
 	const [input, setInput] = useState("");
@@ -15,11 +16,37 @@ export default function AIPage() {
 			api: `${process.env.NEXT_PUBLIC_SERVER_URL}/ai`,
 			credentials: "include", // ensure Better Auth session cookie is forwarded
 		}),
+		onToolCall: ({ toolCall }) => {
+			console.log("🔧 Tool call received:", toolCall);
+		},
+		onFinish: (message) => {
+			console.log("✅ Message finished:", message);
+		},
+		onError: (error) => {
+			console.error("❌ Chat error:", error);
+		},
 	});
 
 	const messagesEndRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
+		console.log("📝 Messages updated:", messages);
+		// Log detailed message part information
+		messages.forEach((message, index) => {
+			console.log(`📨 Message ${index} (role: ${message.role}):`, message);
+			if (message.parts) {
+				message.parts.forEach((part, partIndex) => {
+					console.log(`  🧩 Part ${partIndex}:`, {
+						type: part.type,
+						state: (part as any).state,
+						text: part.type === 'text' ? part.text : undefined,
+						toolName: (part as any).toolName,
+						hasOutput: !!(part as any).output,
+						hasInput: !!(part as any).input
+					});
+				});
+			}
+		});
 		messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
 	}, [messages]);
 
@@ -52,9 +79,19 @@ export default function AIPage() {
 								{message.role === "user" ? "You" : "AI Assistant"}
 							</p>
 							{message.parts?.map((part, index) => {
+								console.log("🧩 Part type:", part.type, "Part:", part);
+								
+								// Handle text parts
 								if (part.type === "text") {
 									return <Response key={index}>{part.text}</Response>;
 								}
+								
+								// Handle tool call parts - use the specific tool type pattern
+								if (part.type === "tool-retrieve_documents") {
+									console.log("🛠️ Document retrieval tool part detected:", part);
+									return <DocumentRetrievalPart key={index} part={part} />;
+								}
+								
 								return null;
 							})}
 						</div>
