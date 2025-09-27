@@ -32,6 +32,7 @@ export class RetrievalToolService {
 		topK: number = 5
 	): Promise<RetrievalToolResult> {
 		try {
+			console.log("🔍 SEARCH USER DOCUMENTS called with userId:", userId, "query:", query, "topK:", topK);
 			// Get user's vector store
 			const userVectorStore = await db
 				.select()
@@ -40,6 +41,7 @@ export class RetrievalToolService {
 				.limit(1);
 
 			if (userVectorStore.length === 0) {
+				console.log("❌ NO VECTOR STORE FOUND for userId:", userId);
 				return {
 					type: "retrieval_result",
 					results: [],
@@ -104,10 +106,10 @@ export class RetrievalToolService {
 		return documentRecord;
 	}
 
-	async validateUserAccess(userId: string): Promise<boolean> {
+	async validateUserAccess(userId: string, headers: Headers): Promise<boolean> {
 		try {
 			const session = await auth.api.getSession({
-				headers: new Headers(),
+				headers
 			});
 
 			return session?.user?.id === userId;
@@ -142,12 +144,12 @@ export class RetrievalToolService {
 
 	// Tool execution function
 	async executeTool(
-		params: RetrievalToolParams & { userId: string }
+		params: RetrievalToolParams & { userId: string, headers: Headers }
 	): Promise<RetrievalToolResult> {
-		const { query, topK = 5, userId } = params;
+		const { query, topK = 5, userId, headers } = params;
 
 		// Validate user access
-		const hasAccess = await this.validateUserAccess(userId);
+		const hasAccess = await this.validateUserAccess(userId, headers);
 		if (!hasAccess) {
 			throw new Error("Unauthorized access to documents");
 		}

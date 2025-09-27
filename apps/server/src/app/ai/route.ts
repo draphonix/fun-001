@@ -8,11 +8,19 @@ import { z } from "zod";
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
+	console.log("🚀 AI ROUTE HIT");
 	const { messages }: { messages: UIMessage[] } = await req.json();
+	console.log("📨 MESSAGES RECEIVED:", messages.length);
 
 	// Get user session for tool access
 	const session = await auth.api.getSession({ headers: req.headers });
-	const userId = session?.user?.id;
+	if (!session?.user?.id) {
+		return new Response("Unauthorized", { status: 401 });
+	}
+	const userId = session.user.id;
+	console.log("👤 USER ID:", userId);
+	console.log("🔑 SESSION:", session);
+	console.log("📋 HEADERS:", Object.fromEntries(req.headers.entries()));
 
 	const result = streamText({
 		model: openai("gpt-5-nano-2025-08-07"),
@@ -26,10 +34,12 @@ export async function POST(req: Request) {
 						topK: z.number().default(5).describe("Maximum number of results to return (default: 5)"),
 					}),
 					execute: async ({ query, topK = 5 }) => {
+						console.log("🔍 RETRIEVAL TOOL CALLED with query:", query, "topK:", topK, "userId:", userId);
 						return await retrievalToolService.executeTool({
 							query,
 							topK,
 							userId,
+							headers: req.headers
 						});
 					},
 				},

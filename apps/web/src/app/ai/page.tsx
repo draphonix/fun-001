@@ -13,6 +13,7 @@ export default function AIPage() {
 	const { messages, sendMessage } = useChat({
 		transport: new DefaultChatTransport({
 			api: `${process.env.NEXT_PUBLIC_SERVER_URL}/ai`,
+			credentials: "include", // ensure Better Auth session cookie is forwarded
 		}),
 	});
 
